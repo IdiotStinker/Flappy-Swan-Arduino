@@ -1296,6 +1296,7 @@ void loop() {
     microsReadingFrame -= dMSF % MICROS_PER_FRAME;
   }
 
+  // Functions almost entirely copied from: https://forum.arduino.cc/t/serial-input-basics-updated/382007/2
   takeInput();
   actOnInput();
 
