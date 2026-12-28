@@ -49,7 +49,7 @@ const byte LETTER_LIGHTS[26][7] = { // 6 means floating
     0b01000000,
     0b01000000
   },
-  { // use array.size() to accomodate // g hi
+  { // g hi
     0b00000000,
     0b11100000,
     0b10100000,
@@ -846,8 +846,8 @@ bool lightsMap[8][8];
 // </Animation>
 
 // ARDUINO PINS:
-const byte IN_PINS[8] = {13, 12, 11, 10, 9, 8, 7, 6}; // leave 8q noNONONO ONONNO
-const byte OUT_PINS[8] = {A3, A2, A1, A0, 5, 4, 3, 2}; // 11, 12, 13 left noNONO ITS ALL ALREAYD FOR ME
+const byte IN_PINS[8] = {13, 12, 11, 10, 9, 8, 7, 6}; 
+const byte OUT_PINS[8] = {A3, A2, A1, A0, 5, 4, 3, 2}; 
 const byte BUTTON_PIN = A5; // CONNECT TO GROUNDDFEFW
 
 // GAME STATE INFO:
@@ -1004,7 +1004,6 @@ void resetGameStats() {
 
 void GAMEOVER() { // only to be called in the NOOOOOO!!
   Serial.println("OVER");
-  // score -= 2;
   Serial.print("Your Score: ");
   Serial.println(score);
   active = false;
@@ -1077,7 +1076,7 @@ void shiftPipes(bool RESET = false) {
   animate(11);
 }
 
-void moveOverLights() { // for words
+/*void moveOverLights() { // for words
   for (int r = 0; r < 8; ++r) {
     for (int c = 1; c < 8; ++c) {
       lightsMap[r][c-1] = lightsMap[r][c];
@@ -1085,7 +1084,7 @@ void moveOverLights() { // for words
   }
 }
 
-/*void writeWords(String message) { // i guess a subclass of animate cuz its NOT 1 time
+void writeWords(String message) { // i guess a subclass of animate cuz its NOT 1 time
   for (char letter : message) { // no
     int w = 1;
     //alphabet.find(letter)
@@ -1124,7 +1123,7 @@ void nextFrame(unsigned int framesPassed) {
       framesPerScore = microsPerScore / MICROS_PER_FRAME;
       
       // if msPerScore > 2500, 3
-      // if msPerScore > 1800, 2
+      // if msPerScore > 1600, 2
       // test for what is good for 1
       if (pipeSpotsPerPipe == 3 && microsPerScore < (long) 2500 * 1000) {
         pipeSpotsPerPipe = 2;
@@ -1194,7 +1193,6 @@ void setup() {
 
 void flappyClick() {
   flappyJump = max(ceil(flappyJump) + 1, CLICK_JUMP_BOOST);
-  //if (flappyJump < maxFlappyJump) flappyJump = maxFlappyJump;
   flappyPos += CLICK_POSITION_BOOST;
   animate(10);
 }
@@ -1261,7 +1259,11 @@ void loop() {
     microsReadingAnimation = 0;
     Serial.println("MICROS OVERFLOW");
   }
-  
+
+  // Now, I probably couldn't do one smaller delta check
+  // and have each delta be a different increments...
+  // but I feel with the brightness being in weird increments
+  // it is strange to do it that way, so sorry for ugly.
   unsigned long dMSF = currentMicros - microsReadingFrame;
   unsigned long dMSDL = currentMicros - microsReadingDisplayLight;
   unsigned long dMSA = currentMicros - microsReadingAnimation;
@@ -1365,7 +1367,6 @@ void loop() {
     proceedIdle();
     return;
   }
-  // something about this just doesn't work
-  // especially when don't have serial, on solar
+  
   nextFrame(dFrame);
 }
