@@ -893,11 +893,12 @@ void animate(int animation) { // THIS SHOULD BE 1 TIME CALL.
   static byte currentFrame;
   // For Score Display
   static byte currentRow = 1;
-  static byte currentCol = -1;
+  // in order to start off to the left
+  static byte currentCol = -1; // this is actually 255, but it works
   static bool alternator;
-  byte lNum = (score / 10) % 10;
-  byte rNum = score % 10;
-  bool singleShift = false;
+  byte lNum;
+  byte rNum;
+  bool singleShift;
 
   switch (animation) {
 
@@ -933,6 +934,7 @@ void animate(int animation) { // THIS SHOULD BE 1 TIME CALL.
       
 
     case 2:
+      // Defining variables in case for some reason breaks everything
       if (currentRow == 7) return;
       lNum = (score / 10) % 10;
       rNum = score % 10;
