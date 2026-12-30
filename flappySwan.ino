@@ -898,7 +898,7 @@ void animate(int animation) { // THIS SHOULD BE 1 TIME CALL.
   static bool alternator;
   byte lNum;
   byte rNum;
-  bool singleShift;
+  bool singleShift = false; // apparently I have to set it to false
 
   switch (animation) {
 
