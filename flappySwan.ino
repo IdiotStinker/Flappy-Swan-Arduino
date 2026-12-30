@@ -966,8 +966,7 @@ void animate(int animation) { // THIS SHOULD BE 1 TIME CALL.
       for (int r = 0; r < 8; ++r) 
         for (int c = 0; c < 8; ++c) 
           lightsMap[r][c] = bitRead(ANIMATION_FRAMES[animation][currentFrame][r], 7 - c);
-      ++currentFrame;
-      if (currentFrame > ANIMATION_LENGTH_ARRAY[animation]) {
+      if (++currentFrame > ANIMATION_LENGTH_ARRAY[animation]) {
         animationArray[animation] = false;
         animate(404);
 
