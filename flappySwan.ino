@@ -1270,11 +1270,13 @@ void loop() {
 
   if (dMSDL >= MICROS_PER_DISPLAY_LIGHT_UPDATE) {
     displayLights();
-    microsReadingDisplayLight = currentMicros;
+    microsReadingDisplayLight = currentMicros - dMSDL % MICROS_PER_DISPLAY_LIGHT_UPDATE;
+    // The modulo sets back to time when should have happened so that the update is always
+    // a multiple of the const
   }
   
   if (dMSA >= MICROS_PER_ANIMATION_LIGHT_UPDATE) { // start
-    microsReadingAnimation = currentMicros;
+    microsReadingAnimation = currentMicros - dMSA % MICROS_PER_ANIMATION_LIGHT_UPDATE;
     if (animationArray[0]) {
       animationCountArray[0] = (animationCountArray[0] + 1) % ANIMATION_HOLD_TIME_ARRAY[0];
       if (animationCountArray[0] == 0) animate(0);
@@ -1291,12 +1293,8 @@ void loop() {
 
   if (dMSF < MICROS_PER_FRAME) return; // not enough time passed
 
-  microsReadingFrame = currentMicros;
-  unsigned int dFrame = dMSF / MICROS_PER_FRAME;
-
-  if (dMSF > MICROS_PER_FRAME) {
-    microsReadingFrame -= dMSF % MICROS_PER_FRAME;
-  }
+  microsReadingFrame = currentMicros - dMSF % MICROS_PER_FRAME;
+  byte dFrame = dMSF / MICROS_PER_FRAME;
 
   // Functions almost entirely copied from: https://forum.arduino.cc/t/serial-input-basics-updated/382007/2
   takeInput();
