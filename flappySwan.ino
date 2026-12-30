@@ -1240,8 +1240,7 @@ void actOnInput() {
 
   if (msg == "stop") return proceedIdle();
 
-  if (msg == "test") {
-    Serial.println("hi");
+  if (msg == "test") { // used this to figure out good light timings
     static long curMic = 0;
     proceedIdle();
     animate(404);
@@ -1250,10 +1249,10 @@ void actOnInput() {
     digitalWrite(OUT_PINS[0], 0);
     for (int count = 0; count < 500; count++) {
       delay(delayTime);
-      curMic = millis();
+      curMic = micros();
       digitalWrite(IN_PINS[0], 0);
       delayMicroseconds(betweenTime);
-      deltaTimeList[count] = millis()-curMic;
+      deltaTimeList[count] = micros()-curMic;
       digitalWrite(IN_PINS[0], 1);
     }
     Serial.print("Delay Time: ");
