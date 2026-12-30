@@ -843,6 +843,7 @@ const byte ANIMATION_FRAMES[NUM_OF_ANIMATIONS][27][8] = {
 };
 
 bool lightsMap[8][8];
+byte TIME_BETWEEN_LIGHTS = 1; // in microseconds
 // </Animation>
 
 // ARDUINO PINS:
@@ -857,10 +858,11 @@ bool idle; // Slightly different than not active
 
 // FRAMES PER SECOND INFORMATION:
 // feels wrong all longs but price to pay for micros
+// jokes on you im back to ms
 const byte FPS = 250; // not useful in math
-const int MICROS_PER_FRAME = (long) 1 * 1000 * 1000 / FPS;
-long microsPerScore = (long) 4 * 1000 * 1000; // use this to speed things up
-long framesPerScore = microsPerScore/MICROS_PER_FRAME;
+const int MS_PER_FRAME = 1000 / FPS;
+int msPerScore = 4 * 1000; // use this to speed things up
+int framesPerScore = msPerScore/MS_PER_FRAME;
 
 // PLAYER/GAME VARIABLES:
 double flappyJump = 0;
@@ -999,8 +1001,8 @@ void resetGameStats() {
   framesAlive = 0;
   score = 0;
   pipeSpotsPerPipe = 3;
-  microsPerScore = (long) 3 * 1000 * 1000;
-  framesPerScore = microsPerScore/MICROS_PER_FRAME;
+  msPerScore = 3 * 1000;
+  framesPerScore = msPerScore/MS_PER_FRAME;
 }
 
 void GAMEOVER() { // only to be called in the NOOOOOO!!
@@ -1119,18 +1121,18 @@ void nextFrame(unsigned int framesPassed) {
   }
   
   if (framesIntoScore < framesPassed) { // new score!1111313
-    if (++score % SCORES_TIL_SPEEDUP == 0 && microsPerScore > (long) 1200 * 1000) {
-      microsPerScore *= UPDATED_PERCENT_TIME_PER_SPEEDUP;
-      framesPerScore = microsPerScore / MICROS_PER_FRAME;
+    if (++score % SCORES_TIL_SPEEDUP == 0 && msPerScore > 1200) {
+      msPerScore *= UPDATED_PERCENT_TIME_PER_SPEEDUP;
+      framesPerScore = msPerScore / MS_PER_FRAME;
       
       // if msPerScore > 2500, 3
       // if msPerScore > 1600, 2
       // test for what is good for 1
-      if (pipeSpotsPerPipe == 3 && microsPerScore < (long) 2500 * 1000) {
+      if (pipeSpotsPerPipe == 3 && msPerScore < 2500) {
         pipeSpotsPerPipe = 2;
         justSpedUp = true;
       }
-      if (pipeSpotsPerPipe == 2 && microsPerScore < (long) 1600 * 1000) {
+      if (pipeSpotsPerPipe == 2 && msPerScore < 1600) {
         pipeSpotsPerPipe = 1;
         justSpedUp = true;
       }
@@ -1171,7 +1173,7 @@ void displayLights() { // repeated call, every loop//.>./.>,<?
   for (int c = 0; c<8; ++c) {
     if (lightsMap[currentRowLightsDisplay][c]) {
       digitalWrite(OUT_PINS[c], 0);
-      delayMicroseconds(10);
+      delayMicroseconds(TIME_BETWEEN_LIGHTS);
       digitalWrite(OUT_PINS[c], 1);
     }
   }
@@ -1227,6 +1229,9 @@ void takeInput() {
 }
 
 void actOnInput() {
+  static byte delayTime = 30;
+  static byte betweenTime = 5;
+  byte deltaTimeList[500];
   if (!inputComplete) return;
   inputComplete = false;
 
@@ -1234,50 +1239,88 @@ void actOnInput() {
   Serial.println(msg);
 
   if (msg == "stop") return proceedIdle();
+
+  if (msg == "test") {
+    Serial.println("hi");
+    static long curMic = 0;
+    proceedIdle();
+    animate(404);
+    displayLights();
+    delay(1000);
+    digitalWrite(OUT_PINS[0], 0);
+    for (int count = 0; count < 500; count++) {
+      delay(delayTime);
+      curMic = millis();
+      digitalWrite(IN_PINS[0], 0);
+      delayMicroseconds(betweenTime);
+      deltaTimeList[count] = millis()-curMic;
+      digitalWrite(IN_PINS[0], 1);
+    }
+    Serial.print("Delay Time: ");
+    Serial.println(delayTime);
+    Serial.print("Between Time: ");
+    Serial.println(betweenTime);
+    for (int timer = 0; timer < 100; timer++) {
+      int tot = 0;
+      for (int count = 0; count < 500; count++) {
+        if (deltaTimeList[count] == timer) tot++;
+      }
+      if (tot != 0) {
+        Serial.print("It took ");
+        Serial.print(timer);
+        Serial.print("μs ");
+        Serial.print(tot);
+        Serial.println(" times.");
+      }
+    }
+  }
   
   int spaceSpot = msg.indexOf(" ");
   if (spaceSpot != -1) {
-    int c = msg.substring(0, spaceSpot).toInt();
-    int r = msg.substring(spaceSpot+1, msg.length()).toInt();
-    lightsMap[r][c] = !lightsMap[r][c];
+    delayTime = msg.substring(0, spaceSpot).toInt();
+    betweenTime = msg.substring(spaceSpot+1, msg.length()).toInt();
+    // lightsMap[r][c] = !lightsMap[r][c];
+  } else {
+    delayTime = msg.toInt();
   }
 }
 
 void loop() {
   static unsigned long lastPressedTime = 0;
-  static unsigned long microsReadingFrame;
-  static unsigned long microsReadingDisplayLight;
-  static unsigned long microsReadingAnimation;
+  static unsigned long msReadingFrame;
+  static unsigned long msReadingDisplayLight;
+  static unsigned long msReadingAnimation;
   
-  static int MICROS_PER_DISPLAY_LIGHT_UPDATE = 2500; // 2.5 millis
-  const long MICROS_PER_ANIMATION_LIGHT_UPDATE = (long) 100 * 1000; // 100 millis
+  // so according to my testing, 20ms is fine, but 2.5 doesn't work cuz delays
+  const int MS_PER_DISPLAY_LIGHT_UPDATE = 2; // 2 millis
+  const long MS_PER_ANIMATION_LIGHT_UPDATE = (long) 100; // 100 millis
 
-  unsigned long currentMicros = micros();
+  unsigned long currentMS = millis();
 
-  if (currentMicros < microsReadingDisplayLight) {
-    microsReadingFrame = 0;
-    microsReadingDisplayLight = 0;
-    microsReadingAnimation = 0;
-    Serial.println("MICROS OVERFLOW");
+  if (currentMS < msReadingDisplayLight) {
+    msReadingFrame = 0;
+    msReadingDisplayLight = 0;
+    msReadingAnimation = 0;
+    Serial.println("MILLIS OVERFLOW");
   }
 
   // Now, I probably couldn't do one smaller delta check
   // and have each delta be a different increments...
   // but I feel with the brightness being in weird increments
   // it is strange to do it that way, so sorry for ugly.
-  unsigned long dMSF = currentMicros - microsReadingFrame;
-  unsigned long dMSDL = currentMicros - microsReadingDisplayLight;
-  unsigned long dMSA = currentMicros - microsReadingAnimation;
+  unsigned long dMSF = currentMS - msReadingFrame;
+  unsigned long dMSDL = currentMS - msReadingDisplayLight;
+  unsigned long dMSA = currentMS - msReadingAnimation;
 
-  if (dMSDL >= MICROS_PER_DISPLAY_LIGHT_UPDATE) {
+  if (dMSDL >= MS_PER_DISPLAY_LIGHT_UPDATE) {
     displayLights();
-    microsReadingDisplayLight = currentMicros - dMSDL % MICROS_PER_DISPLAY_LIGHT_UPDATE;
+    msReadingDisplayLight = currentMS - dMSDL % MS_PER_DISPLAY_LIGHT_UPDATE;
     // The modulo sets back to time when should have happened so that the update is always
     // a multiple of the const
   }
   
-  if (dMSA >= MICROS_PER_ANIMATION_LIGHT_UPDATE) { // start
-    microsReadingAnimation = currentMicros - dMSA % MICROS_PER_ANIMATION_LIGHT_UPDATE;
+  if (dMSA >= MS_PER_ANIMATION_LIGHT_UPDATE) { // start
+    msReadingAnimation = currentMS - dMSA % MS_PER_ANIMATION_LIGHT_UPDATE;
     if (animationArray[0]) {
       animationCountArray[0] = (animationCountArray[0] + 1) % ANIMATION_HOLD_TIME_ARRAY[0];
       if (animationCountArray[0] == 0) animate(0);
@@ -1292,17 +1335,17 @@ void loop() {
     }
   }
 
-  if (dMSF < MICROS_PER_FRAME) return; // not enough time passed
+  if (dMSF < MS_PER_FRAME) return; // not enough time passed
 
-  microsReadingFrame = currentMicros - dMSF % MICROS_PER_FRAME;
-  byte dFrame = dMSF / MICROS_PER_FRAME;
+  msReadingFrame = currentMS - dMSF % MS_PER_FRAME;
+  byte dFrame = dMSF / MS_PER_FRAME;
 
   // Functions almost entirely copied from: https://forum.arduino.cc/t/serial-input-basics-updated/382007/2
   takeInput();
   actOnInput();
 
   static bool justClicked; // used for double click check
-  const long FRAMES_CHECK_DOUBLE_CLICK = (long) 500 * 1000 / MICROS_PER_FRAME;
+  const long FRAMES_CHECK_DOUBLE_CLICK = (long) 500 / MS_PER_FRAME;
   static byte checkDoubleClickCount;
   static bool checkingDoubleClick;
   if (justClicked && ++checkDoubleClickCount > FRAMES_CHECK_DOUBLE_CLICK) {
@@ -1321,7 +1364,7 @@ void loop() {
 
     justClicked = true;
     checkDoubleClickCount = 0;
-    lastPressedTime = micros(); // i dunno it seems necessary.
+    lastPressedTime = millis(); // i dunno it seems necessary.
 
     bool isAnimating = false;
     for (int animationNum = 0; animationNum < NUM_OF_ANIMATIONS; ++animationNum) 
@@ -1338,10 +1381,7 @@ void loop() {
     if (idle) {
       if (doubleClick) {
         Serial.println("Δ💡⚙");
-        static byte brightnessSetting;
-        const int BRIGHTNESS_SETTINGS[5] = {2500, 2000, 1000, 500, 250};
-        brightnessSetting = (brightnessSetting + 1) % 5;
-        MICROS_PER_DISPLAY_LIGHT_UPDATE = BRIGHTNESS_SETTINGS[brightnessSetting];
+        TIME_BETWEEN_LIGHTS = (TIME_BETWEEN_LIGHTS + 5) % 25;
         justClicked = false;
       }
       checkingDoubleClick = true;
@@ -1351,7 +1391,7 @@ void loop() {
     if (paused) {
       paused = false;
       dFrame = 0;
-      microsReadingFrame = micros();
+      msReadingFrame = millis();
     }
 
     if (active) flappyClick();
@@ -1361,7 +1401,7 @@ void loop() {
 
   if (!active || paused) return;
 
-  if (holding && micros() - lastPressedTime > (long) 1000 * 1000) { // 1s hold
+  if (holding && millis() - lastPressedTime > 1000) { // 1s hold
     Serial.println("DEACTIVE");
     proceedIdle();
     return;
