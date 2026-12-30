@@ -872,7 +872,7 @@ byte pipeSpotsPerPipe = 3; // this means that there is only 2 pipes on screen 10
 
 // SETTINGS:
 const byte SCORES_TIL_SPEEDUP = 3;
-const int UPDATED_PERCENT_TIME_PER_SPEEDUP = .9; // decrease time per score to 90%
+const double UPDATED_PERCENT_TIME_PER_SPEEDUP = .9; // decrease time per score to 90%
 // Feels smooth
 const byte CLICK_JUMP_BOOST = 2;
 const double CLICK_POSITION_BOOST = .85;
