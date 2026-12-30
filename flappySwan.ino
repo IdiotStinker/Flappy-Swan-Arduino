@@ -1160,7 +1160,7 @@ void nextFrame(unsigned int framesPassed) {
     flappyJump = -.75;
   }
 
-  flappyJump -= GRAVITY * ((double) framesPassed / 250);
+  flappyJump -= GRAVITY * ((double) framesPassed / FPS);
 }
 
 void displayLights() { // repeated call, every loop//.>./.>,<?
