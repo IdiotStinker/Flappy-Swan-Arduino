@@ -865,7 +865,7 @@ const byte BUTTON_PIN = A5; // CONNECT TO GROUNDDFEFW
 // GAME STATE INFO:
 bool active;
 bool paused;
-bool idle; // Slightly different than not active
+bool idle; // now it does off mode
 
 // FRAMES PER SECOND INFORMATION:
 // feels wrong all longs but price to pay for micros
@@ -996,14 +996,13 @@ void animate(int animation) { // THIS SHOULD BE 1 TIME CALL.
   }
 }
 
-void proceedIdle() {
+void proceedMenu() {
   animate(404);
   delayMicroseconds(10);
   animate(20);
 
   active = false;
   paused = false;
-  idle = true;
 }
 
 void resetGameStats() {
@@ -1184,7 +1183,7 @@ void displayLights() { // repeated call, every loop//.>./.>,<?
   for (int c = 0; c<8; ++c) {
     if (lightsMap[currentRowLightsDisplay][c]) {
       digitalWrite(OUT_PINS[c], 0);
-      delayMicroseconds();
+      delayMicroseconds(TIME_BETWEEN_LIGHTS);
       digitalWrite(OUT_PINS[c], 1);
     }
     delayMicroseconds(10); // constant ten;
@@ -1203,7 +1202,7 @@ void setup() {
     digitalWrite(OUT_PINS[pinNum], 1);
   }
   pinMode(BUTTON_PIN, INPUT_PULLUP);
-  proceedIdle();
+  proceedMenu();
 }
 
 void flappyClick() {
@@ -1215,7 +1214,6 @@ void flappyClick() {
 void startGame() {
   active = true;
   paused = true;
-  idle = false;
   shiftPipes(true);
   resetGameStats();
   animate(10);
@@ -1250,11 +1248,11 @@ void actOnInput() {
   String msg = String(msgArray);
   Serial.println(msg);
 
-  if (msg == "stop") return proceedIdle();
+  if (msg == "stop") return proceedMenu();
 
   if (msg == "test") { // used this to figure out good light timings
     static long curMic = 0;
-    proceedIdle();
+    proceedMenu();
     animate(404);
     displayLights();
     delay(1000);
@@ -1297,16 +1295,25 @@ void actOnInput() {
 }
 
 void loop() {
-  static unsigned long lastPressedTime = 0;
+  static unsigned long lastPressedTime;
   static unsigned long msReadingFrame;
   static unsigned long msReadingDisplayLight;
   static unsigned long msReadingAnimation;
   
   // so according to my testing, 20ms is fine, but 2.5 doesn't work cuz delays
-  const int MS_PER_DISPLAY_LIGHT_UPDATE = 2; // 2 millis
-  const long MS_PER_ANIMATION_LIGHT_UPDATE = (long) 100; // 100 millis
+  const byte MS_PER_DISPLAY_LIGHT_UPDATE = 2; // 2 millis
+  const byte MS_PER_ANIMATION_LIGHT_UPDATE = 100; // 100 millis
+
+  static bool idle;
+  static unsigned long lastActiveTime;
+  const unsigned int TIME_UNTIL_IDLE = 60 * 1000; // can do on unsigned int
 
   unsigned long currentMS = millis();
+
+  if (lastActiveTime + TIME_UNTIL_IDLE < currentMS && !idle) {
+    idle = true;
+    animate(404);
+  }
 
   if (currentMS < msReadingDisplayLight) {
     msReadingFrame = 0;
@@ -1319,11 +1326,11 @@ void loop() {
   // and have each delta be a different increments...
   // but I feel with the brightness being in weird increments
   // it is strange to do it that way, so sorry for ugly.
-  unsigned long dMSF = currentMS - msReadingFrame;
-  unsigned long dMSDL = currentMS - msReadingDisplayLight;
-  unsigned long dMSA = currentMS - msReadingAnimation;
+  byte dMSF = currentMS - msReadingFrame;
+  byte dMSDL = currentMS - msReadingDisplayLight;
+  byte dMSA = currentMS - msReadingAnimation;
 
-  if (dMSDL >= MS_PER_DISPLAY_LIGHT_UPDATE) {
+  if (dMSDL >= MS_PER_DISPLAY_LIGHT_UPDATE && !idle) {
     displayLights();
     msReadingDisplayLight = currentMS - dMSDL % MS_PER_DISPLAY_LIGHT_UPDATE;
     // The modulo sets back to time when should have happened so that the update is always
@@ -1356,7 +1363,7 @@ void loop() {
   actOnInput();
 
   static bool justClicked; // used for double click check
-  const long FRAMES_CHECK_DOUBLE_CLICK = (long) 500 / MS_PER_FRAME;
+  const byte FRAMES_CHECK_DOUBLE_CLICK = 500 / MS_PER_FRAME;
   static byte checkDoubleClickCount;
   static bool checkingDoubleClick;
   if (justClicked && ++checkDoubleClickCount > FRAMES_CHECK_DOUBLE_CLICK) {
@@ -1370,12 +1377,18 @@ void loop() {
   static bool holding;
   if (digitalRead(BUTTON_PIN) == 0 && !holding) {
     holding = true;
+    lastActiveTime = currentMS;
+    if (idle) {
+      idle = false;
+      return proceedMenu();
+    }
+
     bool doubleClick = false;
     if (justClicked) doubleClick = true;
 
     justClicked = true;
     checkDoubleClickCount = 0;
-    lastPressedTime = millis(); // i dunno it seems necessary.
+    lastPressedTime = currentMS;
 
     bool isAnimating = false;
     for (int animationNum = 0; animationNum < NUM_OF_ANIMATIONS; ++animationNum) 
@@ -1384,12 +1397,12 @@ void loop() {
     if (isAnimating) {
       if (animationArray[2]) {
         animationArray[2] = false;
-        proceedIdle();
+        proceedMenu();
       }
       return;
     }
 
-    if (idle) {
+    if (!active) {
       if (doubleClick) {
         Serial.println("Δ💡⚙");
         TIME_BETWEEN_LIGHTS = (TIME_BETWEEN_LIGHTS + 15) % MAX_TIME_BETWEEN_LIGHTS;
@@ -1402,7 +1415,7 @@ void loop() {
     if (paused) {
       paused = false;
       dFrame = 0;
-      msReadingFrame = millis();
+      msReadingFrame = currentMS;
     }
 
     if (active) flappyClick();
@@ -1414,7 +1427,7 @@ void loop() {
 
   if (holding && millis() - lastPressedTime > 1000) { // 1s hold
     Serial.println("DEACTIVE");
-    proceedIdle();
+    proceedMenu();
     return;
   }
   
