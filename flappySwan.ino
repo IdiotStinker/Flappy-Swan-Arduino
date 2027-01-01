@@ -302,10 +302,10 @@ const byte NUMBER_LIGHTS[10][6] = {
 const byte NUM_OF_ANIMATIONS = 3;
 bool animationArray[NUM_OF_ANIMATIONS]; //0 = start 1==end
 byte animationCountArray[NUM_OF_ANIMATIONS];
-const byte ANIMATION_LENGTH_ARRAY[NUM_OF_ANIMATIONS] = { 26, 27, 32 };
+const byte ANIMATION_LENGTH_ARRAY[NUM_OF_ANIMATIONS] = { 26, 28, 32 };
 const byte ANIMATION_HOLD_TIME_ARRAY[NUM_OF_ANIMATIONS] = { 1, 2, 1 }; // each hold time is .1s so 4=.4s delay
 
-const byte ANIMATION_FRAMES[NUM_OF_ANIMATIONS][27][8] = {
+const byte ANIMATION_FRAMES[NUM_OF_ANIMATIONS][28][8] = {
   {
     {
       0b00000000,
@@ -839,11 +839,21 @@ const byte ANIMATION_FRAMES[NUM_OF_ANIMATIONS][27][8] = {
       0b01111111,
       0b11111111
     },
+    {//27+1
+      0b11111111,
+      0b11111111,
+      0b11111111,
+      0b11111111,
+      0b11111111,
+      0b11111111,
+      0b11111111,
+      0b11111111
+    }
   }
 };
 
 bool lightsMap[8][8];
-byte TIME_BETWEEN_LIGHTS = 5; // in microseconds
+byte TIME_BETWEEN_LIGHTS = 8; // in microseconds
 const byte MAX_TIME_BETWEEN_LIGHTS = 30;
 // </Animation>
 
@@ -1177,6 +1187,7 @@ void displayLights() { // repeated call, every loop//.>./.>,<?
       delayMicroseconds(TIME_BETWEEN_LIGHTS);
       digitalWrite(OUT_PINS[c], 1);
     }
+    delayMicroseconds(10); // constant ten;
   }
   
   digitalWrite(IN_PINS[currentRowLightsDisplay], 1);
