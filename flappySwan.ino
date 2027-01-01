@@ -853,8 +853,8 @@ const byte ANIMATION_FRAMES[NUM_OF_ANIMATIONS][28][8] = {
 };
 
 bool lightsMap[8][8];
-byte TIME_BETWEEN_LIGHTS = 8; // in microseconds
-const byte MAX_TIME_BETWEEN_LIGHTS = 30;
+byte TIME_BETWEEN_LIGHTS = 12; // in microseconds
+const byte MAX_TIME_BETWEEN_LIGHTS = 60;
 // </Animation>
 
 // ARDUINO PINS:
@@ -1184,7 +1184,7 @@ void displayLights() { // repeated call, every loop//.>./.>,<?
   for (int c = 0; c<8; ++c) {
     if (lightsMap[currentRowLightsDisplay][c]) {
       digitalWrite(OUT_PINS[c], 0);
-      delayMicroseconds(TIME_BETWEEN_LIGHTS);
+      delayMicroseconds();
       digitalWrite(OUT_PINS[c], 1);
     }
     delayMicroseconds(10); // constant ten;
@@ -1392,7 +1392,7 @@ void loop() {
     if (idle) {
       if (doubleClick) {
         Serial.println("Δ💡⚙");
-        TIME_BETWEEN_LIGHTS = (TIME_BETWEEN_LIGHTS + 5) % MAX_TIME_BETWEEN_LIGHTS;
+        TIME_BETWEEN_LIGHTS = (TIME_BETWEEN_LIGHTS + 15) % MAX_TIME_BETWEEN_LIGHTS;
         justClicked = false;
       }
       checkingDoubleClick = true;
