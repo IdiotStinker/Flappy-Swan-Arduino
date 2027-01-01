@@ -872,7 +872,8 @@ bool idle; // now it does off mode
 // jokes on you im back to ms
 const byte FPS = 250; // not useful in math
 const int MS_PER_FRAME = 1000 / FPS;
-int msPerScore = 4 * 1000; // use this to speed things up
+const int STARTING_MS_PER_SCORE = 4 * 1000;
+int msPerScore = STARTING_MS_PER_SCORE; // use this to speed things up
 int framesPerScore = msPerScore/MS_PER_FRAME;
 
 // PLAYER/GAME VARIABLES:
@@ -996,33 +997,21 @@ void animate(int animation) { // THIS SHOULD BE 1 TIME CALL.
   }
 }
 
-void proceedMenu() {
-  animate(404);
-  delayMicroseconds(10);
-  animate(20);
+void displayLights() { // repeated call, every loop//.>./.>,<?
+  static byte currentRowLightsDisplay;
 
-  active = false;
-  paused = false;
-}
-
-void resetGameStats() {
-  flappyPos = 3;
-  flappyJump = 0;
-  framesAlive = 0;
-  score = 0;
-  pipeSpotsPerPipe = 3;
-  msPerScore = 3 * 1000;
-  framesPerScore = msPerScore/MS_PER_FRAME;
-}
-
-void GAMEOVER() { // only to be called in the NOOOOOO!!
-  Serial.println("OVER");
-  Serial.print("Your Score: ");
-  Serial.println(score);
-  active = false;
-
-  animate(404);
-  animationArray[1] = true;
+  currentRowLightsDisplay = (currentRowLightsDisplay + 1) % 8; // is this fast???
+  digitalWrite(IN_PINS[currentRowLightsDisplay], 0);
+  for (int c = 0; c<8; ++c) {
+    if (lightsMap[currentRowLightsDisplay][c]) {
+      digitalWrite(OUT_PINS[c], 0);
+      delayMicroseconds(TIME_BETWEEN_LIGHTS);
+      digitalWrite(OUT_PINS[c], 1);
+    }
+    delayMicroseconds(10); // constant ten;
+  }
+  
+  digitalWrite(IN_PINS[currentRowLightsDisplay], 1);
 }
 
 void shiftPipes(bool RESET = false) {
@@ -1064,13 +1053,14 @@ void shiftPipes(bool RESET = false) {
       pipe[0] = random(7);
       pipe[1] = random(10);
 
-      // Top pipe length
+      // Gap looks good
       if (pipe[1] == 0) pipe[1] = 1;
-      else if (pipe[1] <= 6) pipe[1] = 2; // gap looks good
+      else if (pipe[1] <= 6) pipe[1] = 2;
       else pipe[1] = 3;
 
       // Make gap not exceed bounds
-      pipe[1] = min(pipe[1], 8 - pipe[0]); // so technically a 3 can -> 2
+      pipe[1] = min(pipe[1], 8 - pipe[0]); 
+      // so technically a 3 can -> 2
 
       if (prevPipe[1] == 0) break;
 
@@ -1112,88 +1102,41 @@ void writeWords(String message) { // i guess a subclass of animate cuz its NOT 1
   }
 }*/
 
-void nextFrame(unsigned int framesPassed) {
-  static unsigned int framesIntoScore;
-  static bool justSpedUp = false;
-  if (framesAlive == 0) framesIntoScore = 0;
+void proceedMenu() {
+  animate(404);
+  delayMicroseconds(10);
+  animate(20);
 
-  framesAlive += framesPassed;
-  framesIntoScore += framesPassed;
-
-  score = score; // screw this, when you update ("wake up") the variable
-  // it doesn't break and kill everyone so i will do this!!!!#!oihq132r
-  // also its supposed to literally completely delete this line in compiling
-  // which is realyl funny.
-  
-  if (framesIntoScore >= framesPerScore) {
-    framesIntoScore -= framesPerScore;
-    justSpedUp = false;
-  }
-  
-  if (framesIntoScore < framesPassed) { // new score!1111313
-    if (++score % SCORES_TIL_SPEEDUP == 0 && msPerScore > 1200) {
-      msPerScore *= UPDATED_PERCENT_TIME_PER_SPEEDUP;
-      framesPerScore = msPerScore / MS_PER_FRAME;
-      
-      // if msPerScore > 2500, 3
-      // if msPerScore > 1600, 2
-      // test for what is good for 1
-      if (pipeSpotsPerPipe == 3 && msPerScore < 2500) {
-        pipeSpotsPerPipe = 2;
-        justSpedUp = true;
-      }
-      if (pipeSpotsPerPipe == 2 && msPerScore < 1600) {
-        pipeSpotsPerPipe = 1;
-        justSpedUp = true;
-      }
-    }
-    for (int i = 1; i < 8; i++) lightsMap[i][0] = false;
-  }
-
-  unsigned int interScoreLightNum = (int) (framesIntoScore / ceil(framesPerScore / 8));
-  if (!lightsMap[interScoreLightNum][0]) lightsMap[interScoreLightNum][0] = true;
-  
-
-  if (framesIntoScore % ((int) ceil((double) framesPerScore / (pipeSpotsPerPipe + justSpedUp))) < framesPassed)
-    shiftPipes();
-  
-
-  if (flappyJump > 4) flappyJump = 4;
-
-  int prevFlappyPos = (int) flappyPos;
-  
-  // it will change one flappyJump in 1 second
-  double secondsPassed = (double) framesPassed / FPS;
-  flappyPos += flappyJump * secondsPassed; 
-  
-  // If new position, update light
-  if ((int) flappyPos != prevFlappyPos) animate(10);
-
-  if (flappyPos < 0) return GAMEOVER();
-
-  if (flappyPos >= 8) {
-    flappyPos = 8;
-    flappyJump = -.75;
-  }
-  // dt = 
-  flappyJump -= GRAVITY * secondsPassed;
+  active = false;
+  paused = false;
 }
 
-void displayLights() { // repeated call, every loop//.>./.>,<?
-  static byte currentRowLightsDisplay;
+void resetGameStats() {
+  flappyPos = 3;
+  flappyJump = 0;
+  framesAlive = 0;
+  score = 0;
+  pipeSpotsPerPipe = 3;
+  msPerScore = STARTING_MS_PER_SCORE;
+  framesPerScore = msPerScore/MS_PER_FRAME;
+}
 
-  currentRowLightsDisplay = (currentRowLightsDisplay + 1) % 8; // is this fast???
-  digitalWrite(IN_PINS[currentRowLightsDisplay], 0);
-  for (int c = 0; c<8; ++c) {
-    if (lightsMap[currentRowLightsDisplay][c]) {
-      digitalWrite(OUT_PINS[c], 0);
-      delayMicroseconds(TIME_BETWEEN_LIGHTS);
-      digitalWrite(OUT_PINS[c], 1);
-    }
-    delayMicroseconds(10); // constant ten;
-  }
-  
-  digitalWrite(IN_PINS[currentRowLightsDisplay], 1);
+void startGame() {
+  active = true;
+  paused = true;
+  shiftPipes(true);
+  resetGameStats();
+  animate(10);
+}
+
+void GAMEOVER() { // only to be called in the NOOOOOO!!
+  Serial.println("OVER");
+  Serial.print("Your Score: ");
+  Serial.println(score);
+  active = false;
+
+  animate(404);
+  animationArray[1] = true;
 }
 
 void setup() {
@@ -1207,21 +1150,6 @@ void setup() {
   }
   pinMode(BUTTON_PIN, INPUT_PULLUP);
   proceedMenu();
-}
-
-void flappyClick() {
-  flappyJump = max(ceil(flappyJump) + CLICK_POSITION_BOOST, 
-    CLICK_JUMP_BOOST);
-  flappyPos += CLICK_POSITION_BOOST;
-  animate(10);
-}
-
-void startGame() {
-  active = true;
-  paused = true;
-  shiftPipes(true);
-  resetGameStats();
-  animate(10);
 }
 
 void takeInput() {
@@ -1297,6 +1225,80 @@ void actOnInput() {
   } else {
     delayTime = msg.toInt();
   }
+}
+
+void flappyClick() {
+  flappyJump = max(ceil(flappyJump) + CLICK_POSITION_BOOST, 
+    CLICK_JUMP_BOOST);
+  flappyPos += CLICK_POSITION_BOOST;
+  animate(10);
+}
+
+void nextFrame(unsigned int framesPassed) {
+  static unsigned int framesIntoScore;
+  static bool justSpedUp = false;
+  if (framesAlive == 0) framesIntoScore = 0;
+
+  framesAlive += framesPassed;
+  framesIntoScore += framesPassed;
+
+  score = score; // screw this, when you update ("wake up") the variable
+  // it doesn't break and kill everyone so i will do this!!!!#!oihq132r
+  // also its supposed to literally completely delete this line in compiling
+  // which is realyl funny.
+  
+  if (framesIntoScore >= framesPerScore) {
+    framesIntoScore -= framesPerScore;
+    justSpedUp = false;
+  }
+  
+  if (framesIntoScore < framesPassed) { // new score!1111313
+    if (++score % SCORES_TIL_SPEEDUP == 0 && msPerScore > 1200) {
+      msPerScore *= UPDATED_PERCENT_TIME_PER_SPEEDUP;
+      framesPerScore = msPerScore / MS_PER_FRAME;
+      
+      // if msPerScore > 2500, 3
+      // if msPerScore > 1600, 2
+      // test for what is good for 1
+      if (pipeSpotsPerPipe == 3 && msPerScore < 2500) {
+        pipeSpotsPerPipe = 2;
+        justSpedUp = true;
+      }
+      if (pipeSpotsPerPipe == 2 && msPerScore < 1600) {
+        pipeSpotsPerPipe = 1;
+        justSpedUp = true;
+      }
+    }
+    for (int i = 1; i < 8; i++) lightsMap[i][0] = false;
+  }
+
+  unsigned int interScoreLightNum = (int) (framesIntoScore / ceil(framesPerScore / 8));
+  if (!lightsMap[interScoreLightNum][0]) lightsMap[interScoreLightNum][0] = true;
+  
+
+  if (framesIntoScore % ((int) ceil((double) framesPerScore / (pipeSpotsPerPipe + justSpedUp))) < framesPassed) 
+    shiftPipes();
+  
+
+  if (flappyJump > 4) flappyJump = 4;
+
+  int prevFlappyPos = (int) flappyPos;
+  
+  // it will change one flappyJump in 1 second
+  double secondsPassed = (double) framesPassed / FPS;
+  flappyPos += flappyJump * secondsPassed; 
+  
+  // If new position, update light
+  if ((int) flappyPos != prevFlappyPos) animate(10);
+
+  if (flappyPos < 0) return GAMEOVER();
+
+  if (flappyPos >= 8) {
+    flappyPos = 8;
+    flappyJump = -.75;
+  }
+  // dt = 
+  flappyJump -= GRAVITY * secondsPassed;
 }
 
 void loop() {
