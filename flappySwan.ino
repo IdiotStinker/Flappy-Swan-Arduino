@@ -1152,7 +1152,7 @@ void nextFrame(unsigned int framesPassed) {
 
   unsigned int interScoreLightNum = (int) (framesIntoScore / ceil(framesPerScore / 8));
   if (!lightsMap[interScoreLightNum][0]) lightsMap[interScoreLightNum][0] = true;
-  double secondsPassed = (double) framesPassed / FPS;
+  
 
   if (framesIntoScore % ((int) ceil((double) framesPerScore / (pipeSpotsPerPipe + justSpedUp))) < framesPassed)
     shiftPipes();
@@ -1161,8 +1161,12 @@ void nextFrame(unsigned int framesPassed) {
   if (flappyJump > 4) flappyJump = 4;
 
   int prevFlappyPos = (int) flappyPos;
-  flappyPos += flappyJump * secondsPassed; // it will change one flappyJump in 1 second
   
+  // it will change one flappyJump in 1 second
+  double secondsPassed = (double) framesPassed / FPS;
+  flappyPos += flappyJump * secondsPassed; 
+  
+  // If new position, update light
   if ((int) flappyPos != prevFlappyPos) animate(10);
 
   if (flappyPos < 0) return GAMEOVER();
@@ -1171,8 +1175,8 @@ void nextFrame(unsigned int framesPassed) {
     flappyPos = 8;
     flappyJump = -.75;
   }
-
-  flappyJump -= GRAVITY * ((double) framesPassed / FPS);
+  // dt = 
+  flappyJump -= GRAVITY * secondsPassed;
 }
 
 void displayLights() { // repeated call, every loop//.>./.>,<?
@@ -1206,7 +1210,8 @@ void setup() {
 }
 
 void flappyClick() {
-  flappyJump = max(ceil(flappyJump) + 1, CLICK_JUMP_BOOST);
+  flappyJump = max(ceil(flappyJump) + CLICK_POSITION_BOOST, 
+    CLICK_JUMP_BOOST);
   flappyPos += CLICK_POSITION_BOOST;
   animate(10);
 }
@@ -1383,13 +1388,6 @@ void loop() {
       return proceedMenu();
     }
 
-    bool doubleClick = false;
-    if (justClicked) doubleClick = true;
-
-    justClicked = true;
-    checkDoubleClickCount = 0;
-    lastPressedTime = currentMS;
-
     bool isAnimating = false;
     for (int animationNum = 0; animationNum < NUM_OF_ANIMATIONS; ++animationNum) 
       if (animationArray[animationNum]) isAnimating = true;
@@ -1401,6 +1399,13 @@ void loop() {
       }
       return;
     }
+
+    bool doubleClick = false;
+    if (justClicked) doubleClick = true;
+
+    justClicked = true;
+    checkDoubleClickCount = 0;
+    lastPressedTime = currentMS;
 
     if (!active) {
       if (doubleClick) {
