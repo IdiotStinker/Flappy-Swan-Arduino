@@ -843,7 +843,8 @@ const byte ANIMATION_FRAMES[NUM_OF_ANIMATIONS][27][8] = {
 };
 
 bool lightsMap[8][8];
-byte TIME_BETWEEN_LIGHTS = 1; // in microseconds
+byte TIME_BETWEEN_LIGHTS = 5; // in microseconds
+const byte MAX_TIME_BETWEEN_LIGHTS = 30;
 // </Animation>
 
 // ARDUINO PINS:
@@ -1380,7 +1381,7 @@ void loop() {
     if (idle) {
       if (doubleClick) {
         Serial.println("Δ💡⚙");
-        TIME_BETWEEN_LIGHTS = (TIME_BETWEEN_LIGHTS + 5) % 25;
+        TIME_BETWEEN_LIGHTS = (TIME_BETWEEN_LIGHTS + 5) % MAX_TIME_BETWEEN_LIGHTS;
         justClicked = false;
       }
       checkingDoubleClick = true;
