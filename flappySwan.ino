@@ -1014,14 +1014,14 @@ void displayLights() { // repeated call, every loop//.>./.>,<?
   digitalWrite(IN_PINS[currentRowLightsDisplay], 1);
 }
 
-void shiftPipes(bool RESET = false) {
+void shiftPipes(bool RESET = false, bool cheat = false) {
   static byte nextPipeTime = 0; // when == pipeSpotsPerPipe, new pipe
   if (RESET) {
     for (int pipeNum = 0; pipeNum < 4; ++pipeNum) for (int i = 0; i < 2; ++i) pipes[pipeNum][i] = 0;
     nextPipeTime = pipeSpotsPerPipe;
   }
   
-  if (pipes[1][1] != 0 && 
+  if (!cheat && pipes[1][1] != 0 && 
     !(pipes[1][0] <= 8 - flappyPos && 
     8 - flappyPos < pipes[1][0] + pipes[1][1])) {
     --score;
@@ -1234,7 +1234,7 @@ void flappyClick() {
   animate(10);
 }
 
-void nextFrame(unsigned int framesPassed) {
+void nextFrame(unsigned int framesPassed, bool cheat) {
   static unsigned int framesIntoScore;
   static bool justSpedUp = false;
   if (framesAlive == 0) framesIntoScore = 0;
@@ -1277,7 +1277,7 @@ void nextFrame(unsigned int framesPassed) {
   
 
   if (framesIntoScore % ((int) ceil((double) framesPerScore / (pipeSpotsPerPipe + justSpedUp))) < framesPassed) 
-    shiftPipes();
+    shiftPipes(false, cheat);
   
 
   if (flappyJump > 4) flappyJump = 4;
@@ -1291,7 +1291,10 @@ void nextFrame(unsigned int framesPassed) {
   // If new position, update light
   if ((int) flappyPos != prevFlappyPos) animate(10);
 
-  if (flappyPos < 0) return GAMEOVER();
+  if (flappyPos < 0) {
+    if (cheat) flappyPos = 0;
+    else return GAMEOVER();
+  }
 
   if (flappyPos >= 8) {
     flappyPos = 8;
@@ -1369,32 +1372,32 @@ void loop() {
   takeInput();
   actOnInput();
 
-  static bool justClicked; // used for double click check
   const byte FRAMES_CHECK_DOUBLE_CLICK = 500 / MS_PER_FRAME;
-  static byte checkDoubleClickCount;
-  static bool checkingDoubleClick;
-  if (justClicked && ++checkDoubleClickCount > FRAMES_CHECK_DOUBLE_CLICK) {
-    justClicked = false;
-    if (checkingDoubleClick) {
-      animationArray[0] = true;
-      checkingDoubleClick = false;
-    }
-  }
+  static bool checkDoubleClick;
 
-  static bool holding;
-  if (digitalRead(BUTTON_PIN) == 0 && !holding) {
+  bool isAnimating = false;
+  for (int animationNum = 0; animationNum < NUM_OF_ANIMATIONS; ++animationNum) 
+    if (animationArray[animationNum]) isAnimating = true;
+
+  const char secretCode[23] = "--..-.-..---------....-";
+  static byte codePos = -1;
+  static bool holding = false;
+  static bool illegalHold = true;
+  static bool dontClick = false;
+  if (digitalRead(BUTTON_PIN) == 0 && !holding) { // the click
+    illegalHold = false;
     holding = true;
+    lastPressedTime = currentMS;
+
     lastActiveTime = currentMS;
     if (idle) {
+      illegalHold = true;
       idle = false;
       return proceedMenu();
     }
 
-    bool isAnimating = false;
-    for (int animationNum = 0; animationNum < NUM_OF_ANIMATIONS; ++animationNum) 
-      if (animationArray[animationNum]) isAnimating = true;
-
     if (isAnimating) {
+      illegalHold = true;
       if (animationArray[2]) {
         animationArray[2] = false;
         proceedMenu();
@@ -1402,20 +1405,15 @@ void loop() {
       return;
     }
 
-    bool doubleClick = false;
-    if (justClicked) doubleClick = true;
-
-    justClicked = true;
-    checkDoubleClickCount = 0;
-    lastPressedTime = currentMS;
-
     if (!active) {
-      if (doubleClick) {
+      if (codePos != 255) return;
+      if (checkDoubleClick) {
         Serial.println("Δ💡⚙");
         TIME_BETWEEN_LIGHTS = (TIME_BETWEEN_LIGHTS + 15) % MAX_TIME_BETWEEN_LIGHTS;
-        justClicked = false;
+        checkDoubleClick = false;
+      } else {
+        checkDoubleClick = true;
       }
-      checkingDoubleClick = true;
       return;
     }
 
@@ -1429,14 +1427,40 @@ void loop() {
   }
 
   if (digitalRead(BUTTON_PIN) == 1) holding = false;
+  
+  if (currentMS - lastPressedTime > 500 && !illegalHold) { // .5s hold
+    illegalHold = true;
+    if (holding) {
+      if (!active && !isAnimating) {
+        lastPressedTime = currentMS;
+        if (secretCode[++codePos] != '-') {
+          codePos = -1;
+        } else Serial.print(" ");
+      }
+      if (active) {
+        Serial.println("DEACTIVE");
+        codePos = -1;
+        GAMEOVER();
+        return;
+      }
+    } else { // this is stop check double click
+      if (!active && codePos != 255 && secretCode[++codePos] != '.') {
+        codePos = -1;
+      } else Serial.print(" ");
+      if (!active && codePos == 255 && checkDoubleClick && !active) animationArray[0] = true;
+
+    }
+    checkDoubleClick = false;
+  }
+
+  bool cheat = false;
+  if (codePos == 22) {
+    cheat = true;
+    if (!animationArray[0] && !active) animationArray[0] = true;
+  }
 
   if (!active || paused) return;
-
-  if (holding && millis() - lastPressedTime > 1000) { // 1s hold
-    Serial.println("DEACTIVE");
-    proceedMenu();
-    return;
-  }
-  
-  nextFrame(dFrame);
+  Serial.print("f");
+  Serial.println(cheat);
+  nextFrame(dFrame, cheat);
 }
